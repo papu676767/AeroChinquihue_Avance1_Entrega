@@ -25,3 +25,7 @@ class vuelo:
         if asiento in self.asientos_reservados:
             raise ValueError(f"el asiento {asiento} ya está reservado.")
         self.asientos_reservados.append(asiento)
+
+    def liberar_asiento(self, asiento: str):
+        if asiento in self.asientos_reservados:
+            self.asientos_reservados.remove(asiento)

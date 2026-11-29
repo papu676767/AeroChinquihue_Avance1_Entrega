@@ -1,18 +1,26 @@
+import sys
+from PyQt6.QtWidgets import QApplication
+
 from controlador.controlador_aerolinea import controlador_aerolinea
-from vista.vista_consola import vista_consola
+from vista.ventana_principal import ventana_principal
+
 
 def principal():
-    controlador = controlador_aerolinea()
-    vista = vista_consola()
+    app = QApplication(sys.argv)
 
+    controlador = controlador_aerolinea()
     destinos = controlador.cargar_destinos()
     aviones = controlador.cargar_aviones()
     vuelos = controlador.cargar_vuelos_demo(destinos, aviones)
 
-    vista.mostrar_destinos(destinos)
-    vista.mostrar_vuelos(vuelos)
+    ventana = ventana_principal(vuelos)
+    ventana = ventana_principal(vuelos)
+    ventana.cargar_registros()
+    ventana.show()
+    ventana.show()
 
-    print("\nSistema AeroChinquihue: carga inicial completada.")
+    sys.exit(app.exec())
+
 
 if __name__ == "__main__":
     principal()
