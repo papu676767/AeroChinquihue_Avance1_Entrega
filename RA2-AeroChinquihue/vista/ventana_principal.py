@@ -132,9 +132,9 @@ class ventana_principal(QMainWindow):
 
         formulario.addRow("RUT del pasajero:", self.campo_rut)
         formulario.addRow("Nombre:", self.campo_nombre)
-        formulario.addRow("Teléfono:", self.campo_telefono)
+        formulario.addRow("Telefono:", self.campo_telefono)
         formulario.addRow("Vuelo:", self.combo_vuelo)
-        formulario.addRow("Medio de pago:", self.combo_medio_pago)
+        formulario.addRow("medio de pago:", self.combo_medio_pago)
         formulario.addRow("Exención:", self.check_emergencia)
 
         self.boton_reservar = QPushButton("Continuar reserva")
@@ -323,7 +323,7 @@ class ventana_principal(QMainWindow):
             QMessageBox.warning(
                 self,
                 "No se puede cancelar",
-                "Esa reserva no está activa.",
+                "esa reserva no esta activa.",
             )
             return
 

@@ -29,7 +29,7 @@ class ventana_encomiendas(QDialog):
         layout = QVBoxLayout()
         self.setLayout(layout)
 
-        layout.addWidget(QLabel("Registrar envío desde el aeródromo La Paloma"))
+        layout.addWidget(QLabel("registrar envio desde el aeródromo La Paloma"))
 
         formulario = QFormLayout()
 
