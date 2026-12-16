@@ -11,3 +11,4 @@ class encomienda:
     peso_kg: float
     precio: int
     fecha_entrega: str = "Por confirmar..."
+    codigo_vuelo: str = ""

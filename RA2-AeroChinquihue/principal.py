@@ -14,9 +14,7 @@ def principal():
     vuelos = controlador.cargar_vuelos_demo(destinos, aviones)
 
     ventana = ventana_principal(vuelos)
-    ventana = ventana_principal(vuelos)
     ventana.cargar_registros()
-    ventana.show()
     ventana.show()
 
     sys.exit(app.exec())

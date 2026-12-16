@@ -1,6 +1,7 @@
 from modelo.avion import avion
 from modelo.destino import destino
 from modelo.vuelo import vuelo
+from datetime import date, timedelta
 
 class controlador_aerolinea:
     """Coordina datos iniciales y operaciones basicas del sistema."""
@@ -44,7 +45,7 @@ class controlador_aerolinea:
             vuelos.append(vuelo(
                 codigo=f"ac-{i:03d}",
                 destino=destinos[nombre],
-                fecha="2026-11-25",
+                fecha=(date.today() + timedelta(days=1)).isoformat(),
                 horario=f"{8 + ((i - 1) % 8):02d}:00",
                 avion=avion,
                 asientos_reservados=[]

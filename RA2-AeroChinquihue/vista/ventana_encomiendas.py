@@ -17,11 +17,12 @@ from modelo.encomienda import encomienda
 
 
 class ventana_encomiendas(QDialog):
-    def __init__(self, destinos, encomiendas):
+    def __init__(self, destinos, encomiendas, vuelos):
         super().__init__()
 
         self.destinos = destinos
         self.encomiendas = encomiendas
+        self.vuelos = vuelos
 
         self.setWindowTitle("Gestión de encomiendas")
         self.resize(850, 550)
@@ -38,6 +39,7 @@ class ventana_encomiendas(QDialog):
 
         self.combo_destino = QComboBox()
         self.combo_destino.addItems(self.destinos.keys())
+        self.combo_vuelo = QComboBox()
 
         self.campo_peso = QDoubleSpinBox()
         self.campo_peso.setRange(0.1, 1000)
@@ -48,6 +50,9 @@ class ventana_encomiendas(QDialog):
         formulario.addRow("Destinatario:", self.campo_destinatario)
         formulario.addRow("Destino:", self.combo_destino)
         formulario.addRow("Peso:", self.campo_peso)
+        formulario.addRow("Vuelo de entrega:", self.combo_vuelo)
+        self.combo_destino.currentIndexChanged.connect(self.actualizar_vuelos_disponibles)
+        self.campo_peso.valueChanged.connect(self.actualizar_vuelos_disponibles)
 
         self.boton_registrar = QPushButton("Calcular y registrar")
         self.boton_registrar.clicked.connect(self.registrar_encomienda)
@@ -57,7 +62,7 @@ class ventana_encomiendas(QDialog):
         layout.addWidget(QLabel("Encomiendas registradas"))
 
         self.tabla = QTableWidget()
-        self.tabla.setColumnCount(6)
+        self.tabla.setColumnCount(7)
         self.tabla.setHorizontalHeaderLabels([
             "Código",
             "Remitente",
@@ -65,12 +70,14 @@ class ventana_encomiendas(QDialog):
             "Destino",
             "Peso",
             "Precio",
+            "Vuelo asignado",
         ])
         self.tabla.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Stretch
         )
 
         layout.addWidget(self.tabla)
+        self.actualizar_vuelos_disponibles()
 
         self.boton_eliminar = QPushButton("Eliminar encomienda seleccionada")
         self.boton_eliminar.clicked.connect(self.eliminar_encomienda)
@@ -93,6 +100,16 @@ class ventana_encomiendas(QDialog):
             return
 
         destino_elegido = self.destinos[nombre_destino]
+        codigo_vuelo = self.combo_vuelo.currentData()
+        vuelo_entrega = next(
+            (vuelo for vuelo in self.vuelos if vuelo.codigo == codigo_vuelo), None
+        )
+        if vuelo_entrega is None:
+            QMessageBox.warning(
+                self, "Sin capacidad disponible",
+                "No hay un vuelo a este destino con capacidad de carga para el peso indicado.",
+            )
+            return
         precio = destino_elegido.calcular_precio_encomienda(peso)
 
         numero = max(
@@ -112,6 +129,8 @@ class ventana_encomiendas(QDialog):
             destino_elegido,
             peso,
             precio,
+            vuelo_entrega.fecha,
+            vuelo_entrega.codigo,
         )
 
         self.encomiendas.append(nuevo_envio)
@@ -121,12 +140,14 @@ class ventana_encomiendas(QDialog):
             self,
             "Encomienda registrada",
             f"Código: {nuevo_envio.codigo}\n"
-            f"Precio: ${nuevo_envio.precio:,}",
+                f"Vuelo: {vuelo_entrega.codigo} ({vuelo_entrega.fecha})\n"
+                f"Precio: ${nuevo_envio.precio:,}",
         )
 
         self.campo_remitente.clear()
         self.campo_destinatario.clear()
         self.campo_peso.setValue(0.1)
+        self.actualizar_vuelos_disponibles()
 
     def mostrar_encomiendas(self):
         self.tabla.setRowCount(len(self.encomiendas))
@@ -139,6 +160,7 @@ class ventana_encomiendas(QDialog):
                 envio.destino.nombre,
                 f"{envio.peso_kg} kg",
                 f"${envio.precio:,}",
+                envio.codigo_vuelo or "Sin asignar",
             ]
 
             for columna, dato in enumerate(datos):
@@ -170,3 +192,24 @@ class ventana_encomiendas(QDialog):
         if envio is not None:
             self.encomiendas.remove(envio)
             self.mostrar_encomiendas()
+
+    def actualizar_vuelos_disponibles(self):
+        self.combo_vuelo.clear()
+        destino = self.combo_destino.currentText()
+        peso = self.campo_peso.value()
+        opciones = sorted(
+            (vuelo for vuelo in self.vuelos if vuelo.destino.nombre == destino),
+            key=lambda vuelo: (vuelo.fecha, vuelo.horario),
+        )
+        for vuelo in opciones:
+            carga_actual = sum(
+                envio.peso_kg for envio in self.encomiendas
+                if envio.codigo_vuelo == vuelo.codigo
+            )
+            disponible = vuelo.avion.capacidad_carga_kg - carga_actual
+            if disponible >= peso:
+                self.combo_vuelo.addItem(
+                    f"{vuelo.codigo} - {vuelo.fecha} {vuelo.horario} "
+                    f"({disponible:.1f} kg libres)",
+                    vuelo.codigo,
+                )

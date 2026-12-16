@@ -1,4 +1,5 @@
 import json
+from datetime import date, timedelta
 from pathlib import Path
 from PyQt6.QtWidgets import (
     QMainWindow,
@@ -14,6 +15,8 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QMessageBox,
     QCheckBox,
+    QSpinBox,
+    QDialog,
 )
 from modelo.pasajero import pasajero
 from modelo.reserva import reserva
@@ -114,6 +117,7 @@ class ventana_principal(QMainWindow):
         self.campo_telefono = QLineEdit()
 
         self.combo_vuelo = QComboBox()
+        self.combo_asiento = QComboBox()
         self.combo_medio_pago = QComboBox()
         self.combo_medio_pago.addItems([
             "Efectivo",
@@ -123,6 +127,12 @@ class ventana_principal(QMainWindow):
 
         self.check_emergencia = QCheckBox(
             "Pasajero de personal de emergencia"
+        )
+        self.descuento_extra = QSpinBox()
+        self.descuento_extra.setRange(0, 100)
+        self.descuento_extra.setSuffix(" %")
+        self.descuento_extra.setToolTip(
+            "Descuento excepcional autorizado por gerencia"
         )
 
 
@@ -134,16 +144,32 @@ class ventana_principal(QMainWindow):
         formulario.addRow("Nombre:", self.campo_nombre)
         formulario.addRow("Telefono:", self.campo_telefono)
         formulario.addRow("Vuelo:", self.combo_vuelo)
+        formulario.addRow("Asiento:", self.combo_asiento)
         formulario.addRow("medio de pago:", self.combo_medio_pago)
         formulario.addRow("Exención:", self.check_emergencia)
+        formulario.addRow("Descuento excepcional:", self.descuento_extra)
 
         self.boton_reservar = QPushButton("Continuar reserva")
         self.boton_reservar.clicked.connect(self.registrar_reserva)
         formulario.addRow(self.boton_reservar)
 
         layout.addLayout(formulario)
+        self.combo_vuelo.currentIndexChanged.connect(self.actualizar_asientos)
+        self.boton_resumen = QPushButton("Resumen de ventas del día")
+        self.boton_resumen.clicked.connect(self.mostrar_resumen_diario)
+        layout.addWidget(self.boton_resumen)
         self.mostrar_vuelos(vuelos)
         self.mostrar_reservas()
+        self.actualizar_asientos()
+
+    def actualizar_asientos(self):
+        codigo_vuelo = self.combo_vuelo.currentData()
+        vuelo_elegido = next(
+            (item for item in self.vuelos if item.codigo == codigo_vuelo), None
+        )
+        self.combo_asiento.clear()
+        if vuelo_elegido:
+            self.combo_asiento.addItems(vuelo_elegido.asientos_disponibles())
 
     def mostrar_vuelos(self, vuelos):
         self.tabla_vuelos.setRowCount(len(vuelos))
@@ -221,10 +247,21 @@ class ventana_principal(QMainWindow):
         if pasajero_actual is None:
             pasajero_actual = pasajero(rut, nombre, telefono)
 
+        asiento = self.combo_asiento.currentText()
+        if not asiento or asiento not in asientos_libres:
+            QMessageBox.warning(self, "Asiento no disponible", "Selecciona un asiento libre.")
+            self.actualizar_asientos()
+            return
+
         precio = vuelo_elegido.destino.precio_pasaje
 
-        if pasajero_actual.tiene_descuento_frecuente():
+        descuento_frecuente = pasajero_actual.tiene_descuento_frecuente()
+        if descuento_frecuente:
             precio = round(precio * 0.9)
+
+        descuento_extra = self.descuento_extra.value()
+        if descuento_extra:
+            precio = round(precio * (100 - descuento_extra) / 100)
 
         es_emergencia = self.check_emergencia.isChecked()
 
@@ -244,7 +281,6 @@ class ventana_principal(QMainWindow):
         if respuesta != QMessageBox.StandardButton.Yes:
             return
 
-        asiento = asientos_libres[0]
         vuelo_elegido.reservar_asiento(asiento)
 
         pasajero_actual.nombre = nombre
@@ -256,6 +292,8 @@ class ventana_principal(QMainWindow):
 
         if es_emergencia:
             estado = "Exenta por emergencia"
+        elif precio == 0:
+            estado = "Bonificada"
         else:
             estado = "Pagada"
 
@@ -296,6 +334,56 @@ class ventana_principal(QMainWindow):
         self.campo_nombre.clear()
         self.campo_telefono.clear()
         self.check_emergencia.setChecked(False)    
+        self.descuento_extra.setValue(0)
+        self.actualizar_asientos()
+
+    def mostrar_resumen_diario(self):
+        from datetime import date
+
+        hoy = date.today().isoformat()
+        ventas = [
+            reserva_actual for reserva_actual in self.reservas
+            if reserva_actual.vuelo.fecha == hoy
+            and reserva_actual.estado == "Pagada"
+        ]
+        dialogo = QDialog(self)
+        dialogo.setWindowTitle(f"Resumen de ventas - {hoy}")
+        dialogo.resize(650, 360)
+        layout = QVBoxLayout(dialogo)
+        total = sum(item.precio_final for item in ventas)
+        vuelos_en_servicio = [item for item in self.vuelos if item.fecha == hoy]
+        layout.addWidget(QLabel(
+            f"Ventas registradas: {len(ventas)}    Total: ${total:,}\n"
+            f"Vuelos en servicio: {len(vuelos_en_servicio)}"
+        ))
+        tabla = QTableWidget(len(ventas), 5)
+        tabla.setHorizontalHeaderLabels(["Reserva", "Pasajero", "Destino", "Vuelo", "Monto"])
+        tabla.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        for fila, item in enumerate(ventas):
+            valores = [item.codigo, item.pasajero.nombre, item.vuelo.destino.nombre,
+                       item.vuelo.codigo, f"${item.precio_final:,}"]
+            for columna, valor in enumerate(valores):
+                tabla.setItem(fila, columna, QTableWidgetItem(str(valor)))
+        layout.addWidget(tabla)
+        layout.addWidget(QLabel("Vuelos del día y asientos disponibles"))
+        tabla_vuelos = QTableWidget(len(vuelos_en_servicio), 4)
+        tabla_vuelos.setHorizontalHeaderLabels(
+            ["Vuelo", "Destino", "Horario", "Asientos disponibles"]
+        )
+        tabla_vuelos.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch
+        )
+        for fila, item in enumerate(vuelos_en_servicio):
+            valores = [
+                item.codigo,
+                item.destino.nombre,
+                item.horario,
+                f"{len(item.asientos_disponibles())} / {item.avion.capacidad_pasajeros}",
+            ]
+            for columna, valor in enumerate(valores):
+                tabla_vuelos.setItem(fila, columna, QTableWidgetItem(str(valor)))
+        layout.addWidget(tabla_vuelos)
+        dialogo.exec()
 
     def cancelar_reserva(self):
         fila = self.tabla_reservas.currentRow()
@@ -352,6 +440,7 @@ class ventana_principal(QMainWindow):
         ventana = ventana_encomiendas(
             self.destinos,
             self.encomiendas,
+            self.vuelos,
         )
         ventana.exec()
 
@@ -433,6 +522,7 @@ class ventana_principal(QMainWindow):
                     "peso_kg": envio.peso_kg,
                     "precio": envio.precio,
                     "fecha_entrega": envio.fecha_entrega,
+                    "codigo_vuelo": envio.codigo_vuelo,
                 }
                 for envio in self.encomiendas
             ],
@@ -454,6 +544,11 @@ class ventana_principal(QMainWindow):
 
         try:
             datos = json.loads(archivo.read_text(encoding="utf-8"))
+            if not any(datos.get(clave) for clave in ("reservas", "encomiendas", "pagos")):
+                fecha_demo = (date.today() + timedelta(days=1)).isoformat()
+                for vuelo_guardado in datos.get("vuelos", []):
+                    if vuelo_guardado.get("fecha", "") < date.today().isoformat():
+                        vuelo_guardado["fecha"] = fecha_demo
 
             mapa_aviones = {
                 avion.modelo: avion
@@ -529,6 +624,7 @@ class ventana_principal(QMainWindow):
                     dato["peso_kg"],
                     dato["precio"],
                     dato["fecha_entrega"],
+                    dato.get("codigo_vuelo", ""),
                 )
                 for dato in datos.get("encomiendas", [])
             ]
