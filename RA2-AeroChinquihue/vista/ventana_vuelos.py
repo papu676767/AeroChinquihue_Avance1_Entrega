@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import (
 )
 
 from modelo.vuelo import vuelo
+from vista.estilos import aplicar_estilo
 
 
 class ventana_vuelos(QDialog):
@@ -28,8 +29,11 @@ class ventana_vuelos(QDialog):
 
         self.setWindowTitle("Gestión de vuelos")
         self.resize(850, 550)
+        aplicar_estilo(self)
 
         layout = QVBoxLayout()
+        layout.setContentsMargins(26, 24, 26, 24)
+        layout.setSpacing(12)
         self.setLayout(layout)
 
         layout.addWidget(QLabel("Programar un vuelo extraordinario"))

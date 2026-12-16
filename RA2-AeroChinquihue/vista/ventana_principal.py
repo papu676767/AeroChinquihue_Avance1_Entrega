@@ -1,10 +1,13 @@
 import json
 from datetime import date, timedelta
 from pathlib import Path
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QMainWindow,
     QLabel,
     QVBoxLayout,
+    QHBoxLayout,
+    QGroupBox,
     QWidget,
     QTableWidget,
     QTableWidgetItem,
@@ -17,12 +20,15 @@ from PyQt6.QtWidgets import (
     QCheckBox,
     QSpinBox,
     QDialog,
+    QAbstractItemView,
+    QTabWidget,
 )
 from modelo.pasajero import pasajero
 from modelo.reserva import reserva
 from modelo.pago import pago
 from vista.ventana_encomiendas import ventana_encomiendas
 from vista.ventana_vuelos import ventana_vuelos
+from vista.estilos import aplicar_estilo
 from modelo.vuelo import vuelo
 from modelo.encomienda import encomienda
 
@@ -44,26 +50,50 @@ class ventana_principal(QMainWindow):
         self.pasajeros = {}
         self.pagos = []
         self.setWindowTitle("AeroChinquihue")
-        self.resize(1000, 750)
+        self.resize(1650, 940)
+        self.setMinimumSize(1400, 780)
+        aplicar_estilo(self)
 
         contenido = QWidget()
         self.setCentralWidget(contenido)
 
         layout = QVBoxLayout()
+        layout.setContentsMargins(28, 24, 28, 24)
+        layout.setSpacing(12)
         contenido.setLayout(layout)
 
         titulo = QLabel("Sistema de gestión AeroChinquihue")
-        subtitulo = QLabel("Vuelos disponibles")
+        titulo.setObjectName("tituloPrincipal")
+        subtitulo = QLabel("Panel de vuelos y reservas")
+        subtitulo.setObjectName("subtituloPrincipal")
 
         layout.addWidget(titulo)
         layout.addWidget(subtitulo)
+        self.paginas = QTabWidget()
+        self.paginas.setDocumentMode(True)
+        layout.addWidget(self.paginas, 1)
+
+        pagina_vuelos = QWidget()
+        pagina_vuelos_layout = QVBoxLayout(pagina_vuelos)
+        pagina_vuelos_layout.setContentsMargins(14, 14, 14, 14)
+        self.paginas.addTab(pagina_vuelos, "Vuelos")
+
         self.boton_encomiendas = QPushButton("Gestionar encomiendas")
         self.boton_encomiendas.clicked.connect(self.abrir_encomiendas)
-        layout.addWidget(self.boton_encomiendas)
-
         self.boton_vuelos = QPushButton("Gestionar vuelos")
         self.boton_vuelos.clicked.connect(self.abrir_gestion_vuelos)
-        layout.addWidget(self.boton_vuelos)
+        panel_gestion = QGroupBox("Gestión")
+        acciones = QHBoxLayout(panel_gestion)
+        acciones.setContentsMargins(12, 18, 12, 10)
+        acciones.setSpacing(10)
+        acciones.addWidget(self.boton_encomiendas)
+        acciones.addWidget(self.boton_vuelos)
+
+        panel_vuelos = QGroupBox("Vuelos disponibles")
+        panel_vuelos_layout = QVBoxLayout(panel_vuelos)
+        panel_vuelos_layout.setContentsMargins(12, 18, 12, 12)
+        panel_vuelos_layout.setSpacing(8)
+        pagina_vuelos_layout.addWidget(panel_vuelos)
 
         self.tabla_vuelos = QTableWidget()
         self.tabla_vuelos.setColumnCount(6)
@@ -77,13 +107,26 @@ class ventana_principal(QMainWindow):
         ])
 
         self.tabla_vuelos.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.Stretch
+            QHeaderView.ResizeMode.Interactive
         )
+        for columna, ancho in enumerate((90, 150, 105, 90, 145, 170)):
+            self.tabla_vuelos.setColumnWidth(columna, ancho)
+        self.tabla_vuelos.setMinimumHeight(280)
+        self.tabla_vuelos.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.tabla_vuelos.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.tabla_vuelos.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
 
-        layout.addWidget(self.tabla_vuelos)
-        self.tabla_vuelos.setMaximumHeight(220)
+        panel_vuelos_layout.addWidget(self.tabla_vuelos)
 
-        layout.addWidget(QLabel("Reservas registradas"))
+        panel_reservas = QGroupBox("Reservas registradas")
+        panel_reservas_layout = QVBoxLayout(panel_reservas)
+        panel_reservas_layout.setContentsMargins(12, 18, 12, 12)
+        panel_reservas_layout.setSpacing(8)
+        pagina_reservas = QWidget()
+        pagina_reservas_layout = QVBoxLayout(pagina_reservas)
+        pagina_reservas_layout.setContentsMargins(14, 14, 14, 14)
+        pagina_reservas_layout.addWidget(panel_reservas)
+        self.paginas.addTab(pagina_reservas, "Reservas")
 
         self.tabla_reservas = QTableWidget()
         self.tabla_reservas.setColumnCount(7)
@@ -98,19 +141,33 @@ class ventana_principal(QMainWindow):
         ])
 
         self.tabla_reservas.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.Stretch
+            QHeaderView.ResizeMode.Interactive
         )
-        self.tabla_reservas.setMaximumHeight(150)
-
-        layout.addWidget(self.tabla_reservas)
+        for columna, ancho in enumerate((95, 120, 165, 135, 90, 90, 165)):
+            self.tabla_reservas.setColumnWidth(columna, ancho)
+        self.tabla_reservas.setMinimumHeight(280)
+        self.tabla_reservas.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.tabla_reservas.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.tabla_reservas.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        panel_reservas_layout.addWidget(self.tabla_reservas)
 
         self.boton_cancelar = QPushButton("Cancelar reserva seleccionada")
         self.boton_cancelar.clicked.connect(self.cancelar_reserva)
-        layout.addWidget(self.boton_cancelar)
+        panel_reservas_layout.addWidget(self.boton_cancelar)
 
-        layout.addWidget(QLabel("Nueva reserva"))
+        pagina_nueva_reserva = QWidget()
+        pagina_nueva_reserva_layout = QVBoxLayout(pagina_nueva_reserva)
+        pagina_nueva_reserva_layout.setContentsMargins(14, 14, 14, 14)
+        panel_reserva_nueva = QGroupBox("Nueva reserva")
+        panel_reserva_nueva_layout = QVBoxLayout(panel_reserva_nueva)
+        panel_reserva_nueva_layout.setContentsMargins(14, 22, 14, 14)
+        panel_reserva_nueva_layout.setSpacing(10)
+        pagina_nueva_reserva_layout.addWidget(panel_reserva_nueva)
+        self.paginas.addTab(pagina_nueva_reserva, "Nueva reserva")
 
         formulario = QFormLayout()
+        formulario.setHorizontalSpacing(12)
+        formulario.setVerticalSpacing(12)
 
         self.campo_rut = QLineEdit()
         self.campo_nombre = QLineEdit()
@@ -153,11 +210,28 @@ class ventana_principal(QMainWindow):
         self.boton_reservar.clicked.connect(self.registrar_reserva)
         formulario.addRow(self.boton_reservar)
 
-        layout.addLayout(formulario)
+        panel_reserva_nueva_layout.addLayout(formulario)
         self.combo_vuelo.currentIndexChanged.connect(self.actualizar_asientos)
+
+        panel_resumen = QGroupBox("Resumen")
+        panel_resumen_layout = QVBoxLayout(panel_resumen)
+        panel_resumen_layout.setContentsMargins(12, 18, 12, 10)
         self.boton_resumen = QPushButton("Resumen de ventas del día")
         self.boton_resumen.clicked.connect(self.mostrar_resumen_diario)
-        layout.addWidget(self.boton_resumen)
+        panel_resumen_layout.addWidget(self.boton_resumen)
+        pagina_resumen = QWidget()
+        pagina_resumen_layout = QVBoxLayout(pagina_resumen)
+        pagina_resumen_layout.setContentsMargins(14, 14, 14, 14)
+        pagina_resumen_layout.addWidget(panel_resumen)
+        pagina_resumen_layout.addStretch(1)
+        self.paginas.addTab(pagina_resumen, "Resumen")
+
+        pagina_gestion = QWidget()
+        pagina_gestion_layout = QVBoxLayout(pagina_gestion)
+        pagina_gestion_layout.setContentsMargins(14, 14, 14, 14)
+        pagina_gestion_layout.addWidget(panel_gestion)
+        pagina_gestion_layout.addStretch(1)
+        self.paginas.addTab(pagina_gestion, "Gestión")
         self.mostrar_vuelos(vuelos)
         self.mostrar_reservas()
         self.actualizar_asientos()

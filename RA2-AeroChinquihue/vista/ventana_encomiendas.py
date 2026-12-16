@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (
 )
 
 from modelo.encomienda import encomienda
+from vista.estilos import aplicar_estilo
 
 
 class ventana_encomiendas(QDialog):
@@ -26,8 +27,11 @@ class ventana_encomiendas(QDialog):
 
         self.setWindowTitle("Gestión de encomiendas")
         self.resize(850, 550)
+        aplicar_estilo(self)
 
         layout = QVBoxLayout()
+        layout.setContentsMargins(26, 24, 26, 24)
+        layout.setSpacing(12)
         self.setLayout(layout)
 
         layout.addWidget(QLabel("registrar envio desde el aeródromo La Paloma"))
