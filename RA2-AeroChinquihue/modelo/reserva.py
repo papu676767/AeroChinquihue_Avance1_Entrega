@@ -11,3 +11,4 @@ class reserva:
     asiento: str
     precio_final: int
     estado: str = "Pendiente"
+    cuenta_usuario: str = ""

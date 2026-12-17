@@ -18,7 +18,6 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QMessageBox,
     QCheckBox,
-    QSpinBox,
     QDialog,
     QAbstractItemView,
     QTabWidget,
@@ -37,7 +36,7 @@ class ventana_principal(QMainWindow):
     def __init__(self, vuelos, usuario="", es_admin=False):
         super().__init__()
         self.vuelos = vuelos
-        self.usuario = usuario
+        self.usuario = (usuario or "").casefold()
         self.es_admin = es_admin
         self.encomiendas = []
         self.destinos = {
@@ -190,12 +189,6 @@ class ventana_principal(QMainWindow):
         self.check_emergencia = QCheckBox(
             "Pasajero de personal de emergencia"
         )
-        self.descuento_extra = QSpinBox()
-        self.descuento_extra.setRange(0, 100)
-        self.descuento_extra.setSuffix(" %")
-        self.descuento_extra.setToolTip(
-            "Descuento excepcional autorizado por gerencia"
-        )
 
 
         for vuelo in vuelos:
@@ -209,7 +202,6 @@ class ventana_principal(QMainWindow):
         formulario.addRow("Asiento:", self.combo_asiento)
         formulario.addRow("medio de pago:", self.combo_medio_pago)
         formulario.addRow("Exención:", self.check_emergencia)
-        formulario.addRow("Descuento excepcional:", self.descuento_extra)
 
         self.boton_reservar = QPushButton("Continuar reserva")
         self.boton_reservar.clicked.connect(self.registrar_reserva)
@@ -229,7 +221,8 @@ class ventana_principal(QMainWindow):
         pagina_resumen_layout.setContentsMargins(14, 14, 14, 14)
         pagina_resumen_layout.addWidget(panel_resumen)
         pagina_resumen_layout.addStretch(1)
-        self.paginas.addTab(pagina_resumen, "Resumen")
+        if self.es_admin:
+            self.paginas.addTab(pagina_resumen, "Resumen")
 
         pagina_gestion = QWidget()
         pagina_gestion_layout = QVBoxLayout(pagina_gestion)
@@ -335,13 +328,16 @@ class ventana_principal(QMainWindow):
 
         precio = vuelo_elegido.destino.precio_pasaje
 
-        descuento_frecuente = pasajero_actual.tiene_descuento_frecuente()
+        vuelos_de_cuenta = sum(
+            1
+            for reserva_actual in self.reservas
+            if self.usuario
+            and reserva_actual.cuenta_usuario == self.usuario
+            and reserva_actual.estado != "Cancelada"
+        )
+        descuento_frecuente = vuelos_de_cuenta > 10
         if descuento_frecuente:
             precio = round(precio * 0.9)
-
-        descuento_extra = self.descuento_extra.value()
-        if descuento_extra:
-            precio = round(precio * (100 - descuento_extra) / 100)
 
         es_emergencia = self.check_emergencia.isChecked()
 
@@ -384,6 +380,7 @@ class ventana_principal(QMainWindow):
             asiento,
             precio,
             estado,
+            self.usuario,
         )
 
         self.reservas.append(nueva_reserva)
@@ -397,14 +394,23 @@ class ventana_principal(QMainWindow):
             )
             self.pagos.append(nuevo_pago)
 
-        QMessageBox.information(
-            self,
-            "Reserva registrada",
+        mensaje_reserva = (
             f"Código: {nueva_reserva.codigo}\n"
             f"Pasajero: {pasajero_actual.nombre}\n"
             f"Asiento: {asiento}\n"
             f"Total: ${nueva_reserva.precio_final:,}\n"
-            f"Estado: {nueva_reserva.estado}",
+            f"Estado: {nueva_reserva.estado}"
+        )
+        if descuento_frecuente:
+            mensaje_reserva += (
+                "\n\nDescuento del 10% aplicado al haber realizado "
+                "más de 10 vuelos."
+            )
+
+        QMessageBox.information(
+            self,
+            "Reserva registrada",
+            mensaje_reserva,
         )
 
         self.mostrar_vuelos(self.vuelos)
@@ -414,10 +420,17 @@ class ventana_principal(QMainWindow):
         self.campo_nombre.clear()
         self.campo_telefono.clear()
         self.check_emergencia.setChecked(False)    
-        self.descuento_extra.setValue(0)
         self.actualizar_asientos()
 
     def mostrar_resumen_diario(self):
+        if not self.es_admin:
+            QMessageBox.warning(
+                self,
+                "Acceso restringido",
+                "Solo el administrador puede revisar el resumen diario.",
+            )
+            return
+
         from datetime import date
 
         hoy = date.today().isoformat()
@@ -597,6 +610,7 @@ class ventana_principal(QMainWindow):
                     "asiento": reserva_actual.asiento,
                     "precio_final": reserva_actual.precio_final,
                     "estado": reserva_actual.estado,
+                    "cuenta_usuario": reserva_actual.cuenta_usuario,
                 }
                 for reserva_actual in self.reservas
             ],
@@ -698,6 +712,7 @@ class ventana_principal(QMainWindow):
                     dato["asiento"],
                     dato["precio_final"],
                     dato["estado"],
+                    dato.get("cuenta_usuario", "").casefold(),
                 )
                 self.reservas.append(reserva_guardada)
 
