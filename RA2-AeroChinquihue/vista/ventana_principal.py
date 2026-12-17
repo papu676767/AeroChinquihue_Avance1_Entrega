@@ -361,7 +361,6 @@ class ventana_principal(QMainWindow):
 
         pasajero_actual.nombre = nombre
         pasajero_actual.telefono = telefono
-        pasajero_actual.vuelos_realizados += 1
         self.pasajeros[rut] = pasajero_actual
 
         codigo_reserva = f"RES-{len(self.reservas) + 1:03d}"
@@ -532,11 +531,6 @@ class ventana_principal(QMainWindow):
         reserva_actual.vuelo.liberar_asiento(reserva_actual.asiento)
         self.reservas.remove(reserva_actual)
 
-        reserva_actual.pasajero.vuelos_realizados = max(
-            0,
-            reserva_actual.pasajero.vuelos_realizados - 1,
-        )
-
         self.mostrar_reservas()
         self.mostrar_vuelos(self.vuelos)
 
@@ -609,7 +603,6 @@ class ventana_principal(QMainWindow):
                     "rut": pasajero_actual.rut,
                     "nombre": pasajero_actual.nombre,
                     "telefono": pasajero_actual.telefono,
-                    "vuelos_realizados": pasajero_actual.vuelos_realizados,
                 }
                 for pasajero_actual in self.pasajeros.values()
             ],
@@ -702,7 +695,6 @@ class ventana_principal(QMainWindow):
                     dato["rut"],
                     dato["nombre"],
                     dato["telefono"],
-                    dato.get("vuelos_realizados", 0),
                 )
                 for dato in datos.get("pasajeros", [])
             }
