@@ -508,6 +508,17 @@ class ventana_principal(QMainWindow):
             )
             return
 
+        if (
+            not self.es_admin
+            and reserva_actual.cuenta_usuario != self.usuario
+        ):
+            QMessageBox.warning(
+                self,
+                "Acceso restringido",
+                "Solo puedes cancelar reservas solicitadas desde tu cuenta.",
+            )
+            return
+
         respuesta = QMessageBox.question(
             self,
             "Confirmar cancelación",
@@ -519,7 +530,7 @@ class ventana_principal(QMainWindow):
             return
 
         reserva_actual.vuelo.liberar_asiento(reserva_actual.asiento)
-        reserva_actual.estado = "Cancelada"
+        self.reservas.remove(reserva_actual)
 
         reserva_actual.pasajero.vuelos_realizados = max(
             0,
@@ -699,6 +710,12 @@ class ventana_principal(QMainWindow):
             self.reservas = []
 
             for dato in datos.get("reservas", []):
+                if dato.get("estado") == "Cancelada":
+                    vuelo_cancelado = mapa_vuelos.get(dato["codigo_vuelo"])
+                    if vuelo_cancelado is not None:
+                        vuelo_cancelado.liberar_asiento(dato["asiento"])
+                    continue
+
                 pasajero_actual = self.pasajeros.get(dato["rut_pasajero"])
                 vuelo_actual = mapa_vuelos.get(dato["codigo_vuelo"])
 
