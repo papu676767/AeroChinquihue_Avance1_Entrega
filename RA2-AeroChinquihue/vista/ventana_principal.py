@@ -236,7 +236,8 @@ class ventana_principal(QMainWindow):
         pagina_gestion_layout.setContentsMargins(14, 14, 14, 14)
         pagina_gestion_layout.addWidget(panel_gestion)
         pagina_gestion_layout.addStretch(1)
-        self.paginas.addTab(pagina_gestion, "Gestión")
+        if self.es_admin:
+            self.paginas.addTab(pagina_gestion, "Gestión")
         self.mostrar_vuelos(vuelos)
         self.mostrar_reservas()
         self.actualizar_asientos()
@@ -516,6 +517,14 @@ class ventana_principal(QMainWindow):
         self.mostrar_vuelos(self.vuelos)
 
     def abrir_encomiendas(self):
+        if not self.es_admin:
+            QMessageBox.warning(
+                self,
+                "Acceso restringido",
+                "Solo el administrador puede gestionar encomiendas.",
+            )
+            return
+
         ventana = ventana_encomiendas(
             self.destinos,
             self.encomiendas,
