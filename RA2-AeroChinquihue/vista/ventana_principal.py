@@ -34,9 +34,11 @@ from modelo.encomienda import encomienda
 
 
 class ventana_principal(QMainWindow):
-    def __init__(self, vuelos):
+    def __init__(self, vuelos, usuario="", es_admin=False):
         super().__init__()
         self.vuelos = vuelos
+        self.usuario = usuario
+        self.es_admin = es_admin
         self.encomiendas = []
         self.destinos = {
             vuelo.destino.nombre: vuelo.destino
@@ -82,6 +84,9 @@ class ventana_principal(QMainWindow):
         self.boton_encomiendas.clicked.connect(self.abrir_encomiendas)
         self.boton_vuelos = QPushButton("Gestionar vuelos")
         self.boton_vuelos.clicked.connect(self.abrir_gestion_vuelos)
+        self.boton_vuelos.setEnabled(self.es_admin)
+        if not self.es_admin:
+            self.boton_vuelos.setToolTip("Solo el administrador puede gestionar vuelos.")
         panel_gestion = QGroupBox("Gestión")
         acciones = QHBoxLayout(panel_gestion)
         acciones.setContentsMargins(12, 18, 12, 10)
@@ -519,6 +524,14 @@ class ventana_principal(QMainWindow):
         ventana.exec()
 
     def abrir_gestion_vuelos(self):
+        if not self.es_admin:
+            QMessageBox.warning(
+                self,
+                "Acceso restringido",
+                "Solo el administrador puede gestionar vuelos.",
+            )
+            return
+
         ventana = ventana_vuelos(
             self.destinos,
             self.aviones,
